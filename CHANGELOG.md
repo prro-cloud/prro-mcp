@@ -27,8 +27,14 @@
   (`offline_limits.enforced=false`) або повернуто (`restored_at`). Опис
   інструмента пояснює ці поля.
 
+- `get_billing_usage`: зведення показує ціни чека за обсягом
+  (`tariff.price_tiers`) — ціну до першого порога і ціну понад кожен поріг
+  чеків каси за місяць; опис інструмента пояснює ці поля.
+
 ### Змінено
 
+- prro-go 0.5.0, контракт API 0.12.0: ресурс `prro://openapi.yaml`
+  оновлено (make sync-spec).
 - prro-go 0.4.0, контракт API 0.10.0: ресурс `prro://openapi.yaml`
   оновлено (make sync-spec).
 - prro-go 0.3.0, контракт API 0.8.0: ресурс `prro://openapi.yaml`

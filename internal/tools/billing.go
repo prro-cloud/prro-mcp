@@ -29,6 +29,20 @@ type InvoicesOutput struct {
 	Invoices []prro.Invoice `json:"invoices" jsonschema:"invoices, newest period first"`
 }
 
+// tariffPrices описує ціну чека: одну або за обсягом, від найменшого порога.
+func tariffPrices(t prro.Tariff) string {
+	if len(t.PriceTiers) == 0 {
+		return uah(t.PricePerReceipt) + " per receipt"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s per receipt up to %d", uah(t.PricePerReceipt), t.PriceTiers[0].AboveReceipts)
+	for _, tier := range t.PriceTiers {
+		fmt.Fprintf(&b, ", %s above %d", uah(tier.Price), tier.AboveReceipts)
+	}
+	b.WriteString(" receipts per cash register a month")
+	return b.String()
+}
+
 func registerBilling(s *mcp.Server, src clientsrc.Source) {
 	add(s, src, tool[BillingUsageInput, *prro.BillingUsage]{
 		name:  "get_billing_usage",
@@ -38,7 +52,10 @@ func registerBilling(s *mcp.Server, src clientsrc.Source) {
 			"up to 4 decimals (\"150.0000\" is 1.50 UAH), unlike receipt amounts which are in UAH. While balance " +
 			"is below soft_limit new receipts are rejected with HTTP 402 payment_required (shift operations still " +
 			"work); blocked=true means receipts are blocked right now. Billing is asynchronous and may lag the " +
-			"latest receipt by a few seconds. Needs a token with access to all cash registers.",
+			"latest receipt by a few seconds. tariff.price_per_receipt is the price up to the first threshold of " +
+			"tariff.price_tiers; each tier sets the price of a cash register's receipts above above_receipts in a " +
+			"calendar month (Kyiv time), counted per cash register. Empty price_tiers means one price for every " +
+			"receipt. Needs a token with access to all cash registers.",
 		input: func(s *jsonschema.Schema) {
 			property(s, "from").Format = "date"
 			property(s, "to").Format = "date"
@@ -51,9 +68,9 @@ func registerBilling(s *mcp.Server, src clientsrc.Source) {
 			if u.Blocked {
 				blocked = "receipts are BLOCKED"
 			}
-			return fmt.Sprintf("Balance %s (soft limit %s), %s.\nPeriod %s to %s (exclusive): %d receipt(s), charged %s; plan %s at %s per receipt.",
+			return fmt.Sprintf("Balance %s (soft limit %s), %s.\nPeriod %s to %s (exclusive): %d receipt(s), charged %s; plan %s at %s.",
 				uah(u.Balance), uah(u.SoftLimit), blocked,
-				u.Period.From, u.Period.To, u.Receipts, uah(u.Charged), orDash(u.Tariff.PlanID), uah(u.Tariff.PricePerReceipt))
+				u.Period.From, u.Period.To, u.Receipts, uah(u.Charged), orDash(u.Tariff.PlanID), tariffPrices(u.Tariff))
 		},
 	})
 
