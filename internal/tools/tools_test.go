@@ -420,6 +420,21 @@ func TestGetBillingUsage(t *testing.T) {
 	wantContains(t, text(res), "Balance 150.00 UAH", "receipts are accepted", "120 receipt(s), charged 180.00 UAH", "1.50 UAH per receipt")
 }
 
+func TestGetBillingUsagePriceTiers(t *testing.T) {
+	cs, api := newSession(t)
+	api.handle(t, "billingUsage", 200, `{"balance":"15000.0000","soft_limit":"0.0000","blocked":false,
+		"period":{"from":"2026-12-01","to":"2027-01-01"},"receipts":6000,"charged":"0.0000",
+		"tariff":{"plan_id":"volume","price_per_receipt":"50.0000",
+			"price_tiers":[{"above_receipts":1000,"price":"40.0000"},{"above_receipts":5000,"price":"30.0000"}]}}`)
+
+	res := callTool(t, cs, "get_billing_usage", nil)
+	mustOK(t, res)
+	if u := structured[prro.BillingUsage](t, res); len(u.Tariff.PriceTiers) != 2 || u.Tariff.PriceTiers[1].AboveReceipts != 5000 {
+		t.Errorf("tariff = %+v", u.Tariff)
+	}
+	wantContains(t, text(res), "plan volume at 0.50 UAH per receipt up to 1000, 0.40 UAH above 1000, 0.30 UAH above 5000 receipts per cash register a month")
+}
+
 func TestGetBillingUsageDefaultPeriod(t *testing.T) {
 	cs, api := newSession(t)
 	api.handle(t, "billingUsage", 200, `{"balance":"-500.0000","soft_limit":"0.0000","blocked":true,
